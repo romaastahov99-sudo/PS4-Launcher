@@ -95,6 +95,64 @@ jobs:
           cp "$AAR" "$GITHUB_WORKSPACE/project/ps4_launcher_work/addons/sega_emulator/bin/sega_emulator.aar"
           unzip -l "$GITHUB_WORKSPACE/project/ps4_launcher_work/addons/sega_emulator/bin/sega_emulator.aar" | grep -E "jni/arm64-v8a/(libps4_sega_core.so|libblastem_libretro.so)"
 
+      - name: Export Android APK with Godot 4.8
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT_DIR="$GITHUB_WORKSPACE/project/ps4_launcher_work"
+          mkdir -p "$RUNNER_TEMP/godot" "$HOME/.local/share/godot/export_templates/4.8.stable" "$HOME/.config/godot"
+          curl -fL --retry 3 "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip" -o "$RUNNER_TEMP/godot/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot/godot.zip" -d "$RUNNER_TEMP/godot/bin"
+          GODOT_BIN="$(find "$RUNNER_TEMP/godot/bin" -maxdepth 1 -type f -name 'Godot_v4.8-stable_linux.x86_64' -print -quit)"
+          test -n "$GODOT_BIN"
+          chmod +x "$GODOT_BIN"
+          curl -fL --retry 3 "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz" -o "$RUNNER_TEMP/godot/templates.tpz"
+          mkdir -p "$RUNNER_TEMP/godot/templates"
+          unzip -q "$RUNNER_TEMP/godot/templates.tpz" -d "$RUNNER_TEMP/godot/templates"
+          cp -a "$RUNNER_TEMP/godot/templates/templates/." "$HOME/.local/share/godot/export_templates/4.8.stable/"
+          printf '4.8.stable\\n' > "$HOME/.local/share/godot/export_templates/4.8.stable/version.txt"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+          cat > "$PROJECT_DIR/export_presets.cfg" <<'EOF'
+          [preset.0]
+          name="Android"
+          platform="Android"
+          runnable=true
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path="build/PS4-Launcher-debug.apk"
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
+          script_encryption_key=""
+
+          [preset.0.options]
+          custom_template/debug=""
+          custom_template/release=""
+          gradle_build/use_gradle_build=false
+          architectures/armeabi-v7a=false
+          architectures/arm64-v8a=true
+          package/unique_name="org.ps4launcher.app"
+          package/name="PS4 Launcher"
+          version/code=1
+          version/name="1.0"
+          screen/immersive_mode=true
+          EOF
+          mkdir -p "$PROJECT_DIR/build"
+          "$GODOT_BIN" --headless --editor --path "$PROJECT_DIR" --quit --verbose
+          "$GODOT_BIN" --headless --path "$PROJECT_DIR" --export-debug "Android" "$GITHUB_WORKSPACE/dist/PS4-Launcher-debug.apk"
+          test -s "$GITHUB_WORKSPACE/dist/PS4-Launcher-debug.apk"
+          file "$GITHUB_WORKSPACE/dist/PS4-Launcher-debug.apk"
+          unzip -l "$GITHUB_WORKSPACE/dist/PS4-Launcher-debug.apk" | grep -E 'lib/arm64-v8a/(libgodot_android.so|libps4_sega_core.so|libblastem_libretro.so)'
+
       - name: Package updated source and build report
         shell: bash
         run: |
