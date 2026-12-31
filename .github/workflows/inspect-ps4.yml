@@ -1,5 +1,9 @@
 name: Inspect PS4 Launcher project
 on:
+  push:
+    paths:
+      - ".github/workflows/inspect-ps4.yml"
+      - "ps4_launcher_work.zip"
   workflow_dispatch:
 permissions:
   contents: read
