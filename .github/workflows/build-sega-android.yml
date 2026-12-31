@@ -153,16 +153,19 @@ jobs:
           import sys
           p = Path(sys.argv[1])
           s = p.read_text()
-          key = "textures/vram_compression/import_etc2_astc=true"
+          key = "textures/vram_compression/import_etc2_astc"
           lines = s.splitlines()
-          if key not in s:
-              start = next((i for i, line in enumerate(lines) if line.strip() == "[rendering]"), None)
-              if start is None:
-                  lines.extend(["", "[rendering]", key])
+          start = next((i for i, line in enumerate(lines) if line.strip() == "[rendering]"), None)
+          if start is None:
+              lines.extend(["", "[rendering]", key + "=true"])
+          else:
+              end = next((i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
+              found = next((i for i in range(start + 1, end) if lines[i].split("=", 1)[0].strip() == key), None)
+              if found is None:
+                  lines.insert(end, key + "=true")
               else:
-                  end = next((i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
-                  lines.insert(end, key)
-              p.write_text("\n".join(lines) + "\n")
+                  lines[found] = key + "=true"
+          p.write_text("\n".join(lines) + "\n")
           PY
           "$GODOT_BIN" --headless --editor --path "$PROJECT_DIR" --quit --verbose
           "$GODOT_BIN" --headless --path "$PROJECT_DIR" --export-debug "Android" "$GITHUB_WORKSPACE/dist/PS4-Launcher-debug.apk"
