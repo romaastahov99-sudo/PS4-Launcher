@@ -75,9 +75,17 @@ jobs:
           from pathlib import Path
           p = Path("plugin/build.gradle.kts")
           s = p.read_text()
-          if 'kotlinOptions' not in s:
-              s = s.replace('android {', 'android {\\n    compileOptions {\\n        sourceCompatibility = JavaVersion.VERSION_17\\n        targetCompatibility = JavaVersion.VERSION_17\\n    }', 1)
-              s += '\\nkotlin {\\n    jvmToolchain(17)\\n}\\n'
+          if "compileOptions" not in s:
+              block = "\n".join([
+                  "android {",
+                  "    compileOptions {",
+                  "        sourceCompatibility = JavaVersion.VERSION_17",
+                  "        targetCompatibility = JavaVersion.VERSION_17",
+                  "    }",
+              ])
+              s = s.replace("android {", block, 1)
+          if "jvmToolchain" not in s:
+              s += "\n" + "kotlin {\n    jvmToolchain(17)\n}\n"
           p.write_text(s)
           PY
           gradle --no-daemon :plugin:assembleRelease
