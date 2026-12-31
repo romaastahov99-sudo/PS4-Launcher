@@ -1,0 +1,36 @@
+name: Inspect PS4 Launcher project
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract and inspect archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p inspection/project
+          unzip -q ps4_launcher_work.zip -d inspection/project
+          {
+            echo "ARCHIVE CONTENTS"
+            find inspection/project -type f | sort
+            echo
+            echo "GODOT PROJECT CONFIGS"
+            while IFS= read -r f; do
+              echo "===== $f ====="
+              sed -n '1,220p' "$f"
+            done < <(find inspection/project \( -name project.godot -o -name export_presets.cfg \) -type f)
+            echo
+            echo "ANDROID BUILD FILES"
+            find inspection/project -type f \( -name '*.gradle' -o -name '*.gradle.kts' -o -name 'AndroidManifest.xml' -o -name '*.aar' -o -name '*.jar' -o -name '*.so' \) -printf '%p (%s bytes)\n'
+          } > inspection/report.txt
+          cd inspection
+          zip -qr ../ps4-launcher-inspection.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ps4-launcher-inspection
+          path: ps4-launcher-inspection.zip
+          retention-days: 3
