@@ -71,6 +71,15 @@ jobs:
         run: |
           set -euo pipefail
           cd "$GITHUB_WORKSPACE/project/ps4_launcher_work/addons/sega_emulator/android"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("plugin/build.gradle.kts")
+          s = p.read_text()
+          if 'kotlinOptions' not in s:
+              s = s.replace('android {', 'android {\\n    compileOptions {\\n        sourceCompatibility = JavaVersion.VERSION_17\\n        targetCompatibility = JavaVersion.VERSION_17\\n    }', 1)
+              s += '\\nkotlin {\\n    jvmToolchain(17)\\n}\\n'
+          p.write_text(s)
+          PY
           gradle --no-daemon :plugin:assembleRelease
           AAR="plugin/build/outputs/aar/plugin-release.aar"
           test -s "$AAR"
