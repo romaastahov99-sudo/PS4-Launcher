@@ -137,7 +137,7 @@ jobs:
           [preset.0.options]
           custom_template/debug=""
           custom_template/release=""
-          gradle_build/use_gradle_build=false
+          gradle_build/use_gradle_build=true
           architectures/armeabi-v7a=false
           architectures/arm64-v8a=true
           package/unique_name="org.ps4launcher.app"
@@ -168,7 +168,7 @@ jobs:
           p.write_text("\n".join(lines) + "\n")
           PY
           "$GODOT_BIN" --headless --editor --path "$PROJECT_DIR" --quit --verbose
-          "$GODOT_BIN" --headless --path "$PROJECT_DIR" --export-debug "Android" "$GITHUB_WORKSPACE/dist/PS4-Launcher-debug.apk"
+          "$GODOT_BIN" --headless --path "$PROJECT_DIR" --install-android-build-template --export-debug "Android" "$GITHUB_WORKSPACE/dist/PS4-Launcher-debug.apk"
           test -s "$GITHUB_WORKSPACE/dist/PS4-Launcher-debug.apk"
           file "$GITHUB_WORKSPACE/dist/PS4-Launcher-debug.apk"
           unzip -l "$GITHUB_WORKSPACE/dist/PS4-Launcher-debug.apk" | grep -E 'lib/arm64-v8a/(libgodot_android.so|libps4_sega_core.so|libblastem_libretro.so)'
