@@ -41,8 +41,9 @@ jobs:
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/project"
           unzip -q ps4_launcher_work.zip -d "$GITHUB_WORKSPACE/project"
-          test -f "$GITHUB_WORKSPACE/project/project.godot"
-          test -f "$GITHUB_WORKSPACE/project/addons/sega_emulator/android/plugin/build.gradle.kts"
+          PROJECT_DIR="$GITHUB_WORKSPACE/project/ps4_launcher_work"
+          test -f "$PROJECT_DIR/project.godot"
+          test -f "$PROJECT_DIR/addons/sega_emulator/android/plugin/build.gradle.kts"
 
       - name: Build official BlastEm Libretro core for Android ARM64
         shell: bash
@@ -54,7 +55,7 @@ jobs:
           test -x "$NDK_LLVM/bin/aarch64-linux-android26-clang"
           make -f Makefile.libretro platform=android-arm64 NDK_LLVM="$NDK_LLVM" ANDROID_API=26 core -j2
           test -s blastem_libretro_android.so
-          mkdir -p "$GITHUB_WORKSPACE/project/addons/sega_emulator/android/plugin/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$GITHUB_WORKSPACE/project/ps4_launcher_work/addons/sega_emulator/android/plugin/src/main/jniLibs/arm64-v8a"
           cp blastem_libretro_android.so "$GITHUB_WORKSPACE/project/addons/sega_emulator/android/plugin/src/main/jniLibs/arm64-v8a/libblastem_libretro.so"
           file "$GITHUB_WORKSPACE/project/addons/sega_emulator/android/plugin/src/main/jniLibs/arm64-v8a/libblastem_libretro.so"
           readelf -h "$GITHUB_WORKSPACE/project/addons/sega_emulator/android/plugin/src/main/jniLibs/arm64-v8a/libblastem_libretro.so" | grep -E "Class:|Machine:"
@@ -68,11 +69,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cd "$GITHUB_WORKSPACE/project/addons/sega_emulator/android"
+          cd "$GITHUB_WORKSPACE/project/ps4_launcher_work/addons/sega_emulator/android"
           gradle --no-daemon :plugin:assembleRelease
           AAR="plugin/build/outputs/aar/plugin-release.aar"
           test -s "$AAR"
-          mkdir -p "$GITHUB_WORKSPACE/project/addons/sega_emulator/bin"
+          mkdir -p "$GITHUB_WORKSPACE/project/ps4_launcher_work/addons/sega_emulator/bin"
           cp "$AAR" "$GITHUB_WORKSPACE/project/addons/sega_emulator/bin/sega_emulator.aar"
           unzip -l "$GITHUB_WORKSPACE/project/addons/sega_emulator/bin/sega_emulator.aar" | grep -E "jni/arm64-v8a/(libps4_sega_core.so|libblastem_libretro.so)"
 
@@ -83,7 +84,7 @@ jobs:
           mkdir -p dist
           cp "$GITHUB_WORKSPACE/project/addons/sega_emulator/bin/sega_emulator.aar" dist/
           (
-            cd "$GITHUB_WORKSPACE/project"
+            cd "$GITHUB_WORKSPACE/project/ps4_launcher_work"
             zip -qr "$GITHUB_WORKSPACE/dist/PS4-Launcher-Sega-Android-source.zip" . -x ".godot/*" "*/.godot/*"
           )
           {
