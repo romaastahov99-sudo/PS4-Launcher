@@ -1,0 +1,106 @@
+name: Build PS4 Launcher Sega Android plugin
+
+on:
+  push:
+    paths:
+      - ".github/workflows/build-sega-android.yml"
+      - "ps4_launcher_work.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-sega-plugin:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout launcher repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK and CMake
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Extract PS4 Launcher source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/project"
+          unzip -q ps4_launcher_work.zip -d "$GITHUB_WORKSPACE/project"
+          test -f "$GITHUB_WORKSPACE/project/project.godot"
+          test -f "$GITHUB_WORKSPACE/project/addons/sega_emulator/android/plugin/build.gradle.kts"
+
+      - name: Build official BlastEm Libretro core for Android ARM64
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch libretro https://github.com/libretro/blastem.git "$RUNNER_TEMP/blastem"
+          cd "$RUNNER_TEMP/blastem"
+          NDK_LLVM="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64"
+          test -x "$NDK_LLVM/bin/aarch64-linux-android26-clang"
+          make -f Makefile.libretro platform=android-arm64 NDK_LLVM="$NDK_LLVM" ANDROID_API=26 core -j2
+          test -s blastem_libretro_android.so
+          mkdir -p "$GITHUB_WORKSPACE/project/addons/sega_emulator/android/plugin/src/main/jniLibs/arm64-v8a"
+          cp blastem_libretro_android.so "$GITHUB_WORKSPACE/project/addons/sega_emulator/android/plugin/src/main/jniLibs/arm64-v8a/libblastem_libretro.so"
+          file "$GITHUB_WORKSPACE/project/addons/sega_emulator/android/plugin/src/main/jniLibs/arm64-v8a/libblastem_libretro.so"
+          readelf -h "$GITHUB_WORKSPACE/project/addons/sega_emulator/android/plugin/src/main/jniLibs/arm64-v8a/libblastem_libretro.so" | grep -E "Class:|Machine:"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build Godot Android plugin AAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/project/addons/sega_emulator/android"
+          gradle --no-daemon :plugin:assembleRelease
+          AAR="plugin/build/outputs/aar/plugin-release.aar"
+          test -s "$AAR"
+          mkdir -p "$GITHUB_WORKSPACE/project/addons/sega_emulator/bin"
+          cp "$AAR" "$GITHUB_WORKSPACE/project/addons/sega_emulator/bin/sega_emulator.aar"
+          unzip -l "$GITHUB_WORKSPACE/project/addons/sega_emulator/bin/sega_emulator.aar" | grep -E "jni/arm64-v8a/(libps4_sega_core.so|libblastem_libretro.so)"
+
+      - name: Package updated source and build report
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp "$GITHUB_WORKSPACE/project/addons/sega_emulator/bin/sega_emulator.aar" dist/
+          (
+            cd "$GITHUB_WORKSPACE/project"
+            zip -qr "$GITHUB_WORKSPACE/dist/PS4-Launcher-Sega-Android-source.zip" . -x ".godot/*" "*/.godot/*"
+          )
+          {
+            echo "PS4 Launcher Sega Android plugin build"
+            echo "ABI: arm64-v8a"
+            echo "Core: official libretro/blastem branch libretro"
+            echo "Godot Android plugin: AAR"
+            echo
+            sha256sum dist/*.aar dist/*.zip
+            echo
+            unzip -l dist/sega_emulator.aar | grep -E "jni/arm64-v8a/.*\\.so"
+          } > dist/BUILD-REPORT.txt
+          cat dist/BUILD-REPORT.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps4-launcher-sega-android
+          path: dist/*
+          retention-days: 14
